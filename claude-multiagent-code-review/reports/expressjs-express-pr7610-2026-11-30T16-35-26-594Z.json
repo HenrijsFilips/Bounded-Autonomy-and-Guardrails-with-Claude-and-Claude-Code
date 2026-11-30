@@ -1,0 +1,202 @@
+{
+  "pullRequest": {
+    "owner": "expressjs",
+    "repo": "express",
+    "number": 7610
+  },
+  "fileReviews": [
+    {
+      "file": "lib/response.js",
+      "codeQuality": {
+        "file": "lib/response.js",
+        "issues": [
+          {
+            "line": 101,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "Object.keys(links) throws a TypeError if links is null or undefined.",
+            "suggestion": "Guard at the top of res.links: if (!links || typeof links !== \"object\") return this;"
+          },
+          {
+            "line": 109,
+            "severity": "medium",
+            "category": "security",
+            "description": "Link URLs and rel names are interpolated directly into the Link header without checking for \">\" or \"\"\" characters, allowing RFC 8288 parameter injection if caller data is untrusted.",
+            "suggestion": "Reject or strip angle brackets, quotes, and control characters from link values and rel keys before formatting the header."
+          },
+          {
+            "line": 107,
+            "severity": "low",
+            "category": "bug-risk",
+            "description": "Empty string values (\"\") pass the `!= null` check and emit an empty target `<>; rel=\"...\"` in the Link header.",
+            "suggestion": "Decide whether empty strings should also be skipped (e.g., `singleLink != null && singleLink !== \"\"`) and document the behavior."
+          },
+          {
+            "line": 99,
+            "severity": "low",
+            "category": "style",
+            "description": "Uses `var` and anonymous `function` expressions alongside ES2015 template literals in the same function.",
+            "suggestion": "Use `const`/`let` and arrow functions consistently if the repository target Node version permits ES2015 syntax."
+          }
+        ],
+        "overallScore": 90,
+        "summary": "The nullish-filtering fix in res.links is clear and correctly preserves existing Link headers when no usable links remain. Main gaps are missing input validation for a nullish `links` argument and lack of sanitization for header parameter characters."
+      },
+      "testCoverage": {
+        "file": "lib/response.js",
+        "hasTests": true,
+        "testFiles": [
+          "test/res.links.js"
+        ],
+        "untestedPaths": [
+          {
+            "type": "branch",
+            "location": "res.links() lines 105-119 (array rel with only nullish values or empty array)",
+            "priority": "high",
+            "reasoning": "An array containing only null/undefined values (or an empty array) produces an empty string from .join(\", \") and relies on the outer .filter(str => str !== \"\") to avoid emitting a leading/trailing comma.",
+            "suggestedTest": "Call res.links({ next: [null, undefined], last: [] }) and assert no Link header is set (or existing Link header is unchanged)."
+          },
+          {
+            "type": "edge-case",
+            "location": "res.links() line 122 (early return value for chaining)",
+            "priority": "medium",
+            "reasoning": "The new early return `if (!newLinks) return this;` is not explicitly verified to return the response object for fluent chaining.",
+            "suggestedTest": "Assert that `res.links({ prev: null }) === res`."
+          },
+          {
+            "type": "edge-case",
+            "location": "res.links() line 101 (empty object `{}`)",
+            "priority": "medium",
+            "reasoning": "Calling res.links({}) exercises the empty `newLinks` branch without any keys.",
+            "suggestedTest": "Call res.links({}) and verify no Link header is added."
+          }
+        ],
+        "coverageEstimate": 85,
+        "summary": "test/res.links.js thoroughly covers scalar null/undefined values, mixed nullish arrays, and all-nullish calls both with and without an existing Link header. Adding tests for all-nullish arrays and fluent return chaining would close the remaining branch gaps."
+      },
+      "refactorings": {
+        "file": "lib/response.js",
+        "suggestions": [
+          {
+            "type": "simplify",
+            "location": "res.links() lines 101-119",
+            "impact": "medium",
+            "description": "Replace the nested .map().filter().map().join() plus sentinel empty-string filtering with .flatMap() to eliminate intermediate empty strings and make the intent clearer.",
+            "before": "var newLinks = Object.keys(links).map(function(rel) {\n  var value = links[rel];\n  if (Array.isArray(value)) {\n    return value.filter(function (s) { return s != null; })\n      .map(function (s) { return `<${s}>; rel=\"${rel}\"`; }).join(\", \");\n  } else if (value != null) {\n    return `<${value}>; rel=\"${rel}\"`;\n  }\n  return \"\";\n}).filter(function (str) { return str !== \"\"; }).join(\", \");",
+            "after": "const newLinks = Object.keys(links).flatMap((rel) => {\n  const values = Array.isArray(links[rel]) ? links[rel] : [links[rel]];\n  return values\n    .filter((v) => v != null)\n    .map((v) => `<${v}>; rel=\"${rel}\"`);\n}).join(\", \");",
+            "benefits": "Unifies scalar and array handling into a single code path, removes empty-string sentinels, and reduces nesting."
+          }
+        ],
+        "summary": "Treating scalar and array rel values uniformly with flatMap simplifies res.links and removes the need to filter empty sentinel strings."
+      }
+    },
+    {
+      "file": "test/res.links.js",
+      "codeQuality": {
+        "file": "test/res.links.js",
+        "issues": [
+          {
+            "line": 66,
+            "severity": "low",
+            "category": "style",
+            "description": "New test cases use `var` instead of `const` for `app` (matching surrounding legacy tests).",
+            "suggestion": "Keep `var` if matching Express lint rules, or adopt `const` consistently across the file."
+          },
+          {
+            "line": 65,
+            "severity": "low",
+            "category": "maintainability",
+            "description": "Repeated `express()` app setup and `res.end()` boilerplate across all four newly added test cases.",
+            "suggestion": "Extract a small local helper function to build the test app for a given handler."
+          }
+        ],
+        "overallScore": 96,
+        "summary": "The new tests are well-named, focused on the exact bug fix, and cover both preserving an existing Link header and omitting the header when all values are nullish."
+      },
+      "testCoverage": {
+        "file": "test/res.links.js",
+        "hasTests": true,
+        "testFiles": [
+          "test/res.links.js"
+        ],
+        "untestedPaths": [
+          {
+            "type": "edge-case",
+            "location": "test/res.links.js lines 85-100",
+            "priority": "high",
+            "reasoning": "Tests mixed nullish arrays (`[undefined, url, null]`) but does not test an array containing only nullish values (`[undefined, null]`) or an empty array (`[]`).",
+            "suggestedTest": "Add an `it(\"should omit rel when array contains only nullish values\")` case."
+          },
+          {
+            "type": "edge-case",
+            "location": "test/res.links.js lines 102-122",
+            "priority": "medium",
+            "reasoning": "Does not verify that `res.links` returns `res` when exiting early.",
+            "suggestedTest": "Chain `.end()` directly on `res.links({ prev: undefined, first: null }).end()`."
+          }
+        ],
+        "coverageEstimate": 88,
+        "summary": "Test suite covers the primary scenarios introduced by the PR; adding all-nullish array and chaining assertions would make it complete."
+      },
+      "refactorings": {
+        "file": "test/res.links.js",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "test/res.links.js lines 65-144",
+            "impact": "medium",
+            "description": "Extract a small helper to create an Express app with a single middleware that calls res.links and ends the response.",
+            "before": "var app = express();\napp.use(function (req, res) {\n  res.links({ prev: undefined, first: null });\n  res.end();\n});",
+            "after": "function appWithLinks(fn) {\n  var app = express();\n  app.use(function (req, res) { fn(res); res.end(); });\n  return app;\n}",
+            "benefits": "Reduces boilerplate across all 7 test cases and keeps each test focused on its inputs and assertions."
+          }
+        ],
+        "summary": "A small app-factory helper would reduce repetition across the test cases while preserving readability."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 2,
+    "overallScore": 93,
+    "criticalIssues": 0,
+    "highPriorityTests": 2,
+    "refactoringOpportunities": 2
+  },
+  "recommendations": [
+    {
+      "priority": "high",
+      "category": "testing",
+      "description": "Add tests for 2 untested high-priority code path(s), e.g. res.links() lines 105-119 (array rel with only nullish values or empty array).",
+      "files": [
+        "lib/response.js",
+        "test/res.links.js"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "bug-risk",
+      "description": "Fix 1 medium-severity bug-risk issue(s). Example: Guard at the top of res.links: if (!links || typeof links !== \"object\") return this;",
+      "files": [
+        "lib/response.js"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "security",
+      "description": "Fix 1 medium-severity security issue(s). Example: Reject or strip angle brackets, quotes, and control characters from link values and rel keys before formatting the header.",
+      "files": [
+        "lib/response.js"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-11-30T16:35:26.594Z",
+    "duration": 13630,
+    "agentVersions": {
+      "orchestrator": "1.0.0",
+      "code-quality-analyzer": "1.0.0 (claude-sonnet-4-5-20250929)",
+      "test-coverage-analyzer": "1.0.0 (claude-sonnet-4-5-20250929)",
+      "refactoring-suggester": "1.0.0 (claude-sonnet-4-5-20250929)"
+    }
+  }
+}

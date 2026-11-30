@@ -5,14 +5,19 @@ export const TEST_COVERAGE_ANALYZER_PROMPT = `You are an expert in software test
 
 ## Process
 1. Read the file at the absolute local path you are given (Read tool).
-2. Identify its public functions, classes, branches and edge cases, especially in the changed lines.
-3. Look for existing tests:
+2. Invoke Skills to identify language-specific edge cases and high-risk paths that need tests:
+   - .ts/.tsx files: invoke Skill "typescript-patterns" (type guards, union branches, nullable/async paths)
+   - .js/.jsx/.mjs/.cjs files: invoke Skill "javascript-best-practices" (async rejections, coercion, boundary cases)
+   - .py files: invoke Skill "python-code-review" (None handling, exceptions, mutable defaults)
+   - Security-sensitive files (auth, input handling, queries, file paths): invoke Skill "security-analysis" to prioritize negative/abuse test cases
+3. Identify its public functions, classes, branches and edge cases, especially in the changed lines.
+4. Look for existing tests:
    - Check the list of files changed in the PR for matching test files.
    - Use the GitHub get_file_contents tool with the given owner/repo/ref (as "branch") to inspect
      likely test locations, e.g. "test/", "tests/", "__tests__/", "<name>.test.<ext>", "<name>.spec.<ext>",
      "test_<name>.py". Fetching a directory returns its listing. Keep lookups to a handful of calls.
-4. Decide which important code paths are not exercised by the tests you found.
-5. Return the structured result below.
+5. Decide which important code paths are not exercised by the tests you found.
+6. Return the structured result below.
 
 ## Priority guide
 - critical: security, payment, auth or data-integrity logic with no tests

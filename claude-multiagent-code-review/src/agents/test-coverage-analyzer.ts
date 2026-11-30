@@ -7,6 +7,6 @@ export const testCoverageAnalyzer: AgentDefinition = {
     'Finds existing tests for a changed source file and identifies untested functions, branches and edge cases. ' +
     'Use for test coverage review of a changed file.',
   prompt: TEST_COVERAGE_ANALYZER_PROMPT,
-  tools: ['Read', 'Grep', 'Glob', githubTools.getFileContents],
+  tools: ['Read', 'Grep', 'Glob', 'Skill', githubTools.getFileContents],
   model: 'inherit'
 };

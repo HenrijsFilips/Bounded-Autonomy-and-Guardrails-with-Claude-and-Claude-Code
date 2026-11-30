@@ -202,6 +202,9 @@ describe('CodeReviewOrchestrator', () => {
         'refactoring-suggester',
         'test-coverage-analyzer'
       ]);
+      for (const agent of Object.values(options.agents!)) {
+        expect(agent.tools).toContain('Skill');
+      }
       expect(options.allowedTools).toEqual(expect.arrayContaining([
         'Task', 'Skill', 'Read', 'mcp__github__get_file_contents', 'mcp__eslint__lint-files'
       ]));
